@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAW 셀렉</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='34' height='44' rx='5' fill='%2355a3ff'/%3E%3Crect x='24' y='18' width='34' height='40' rx='5' fill='%232d8cff' stroke='%231e1e1e' stroke-width='3'/%3E%3Ctext x='41' y='44' font-family='Arial' font-weight='700' font-size='14' fill='%23fff' text-anchor='middle'%3ERAW%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #1e1e1e; --panel: #252526; --panel2: #2b2b2e; --line: #3a3a3f;
+    --text: #ececec; --sub: #9a9aa0; --blue: #2d8cff; --blue-h: #55a3ff;
+    --btn: #3c3f45; --btn-h: #4c5058; --ok: #4cc38a; --warn: #f5b04c; --bad: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 48px 24px 60px; }
+  h1 { font-size: 32px; margin: 0 0 22px; text-align: center; }
+  .intro {
+    background: var(--panel); border-radius: 10px; padding: 22px 28px;
+    font-size: 15px; line-height: 1.8; margin-bottom: 26px;
+  }
+  .intro ol { margin: 10px 0 0; padding-left: 22px; }
+
+  .btn {
+    border: 0; border-radius: 6px; background: var(--btn); color: var(--text);
+    font: inherit; font-weight: 700; font-size: 15px; padding: 12px 16px; cursor: pointer;
+  }
+  .btn:hover { background: var(--btn-h); }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue-h); }
+  .btn:disabled, .btn:disabled:hover { background: #2c2d31; color: #5f6066; cursor: default; }
+
+  .step {
+    display: flex; align-items: center; gap: 16px; background: var(--panel);
+    border-radius: 10px; padding: 16px 20px; margin-bottom: 10px;
+  }
+  .step .num {
+    flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--btn);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
+  }
+  .step.done .num { background: var(--ok); color: #10291c; }
+  .step.active .num { background: var(--blue); color: #fff; }
+  .step .btn { flex: none; width: 190px; }
+  .status { flex: 1; min-width: 0; font-size: 14px; color: var(--sub); line-height: 1.6; word-break: break-all; }
+  .status b { color: var(--text); }
+
+  /* 체크 결과 */
+  #result { background: var(--panel); border-radius: 10px; padding: 20px 24px; margin: 4px 0 10px; }
+  #headline { font-size: 17px; font-weight: 700; line-height: 1.6; }
+  #headline.ok { color: var(--ok); } #headline.warn { color: var(--warn); } #headline.bad { color: var(--bad); }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { background: var(--panel2); border-radius: 8px; padding: 10px 14px; min-width: 130px; }
+  .chip .label { font-size: 12px; color: var(--sub); }
+  .chip .val { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .chip.ok .val { color: var(--ok); } .chip.warn .val { color: var(--warn); } .chip.bad .val { color: var(--bad); }
+  details { margin-top: 14px; background: var(--panel2); border-radius: 8px; padding: 10px 14px; }
+  summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+  details .desc { color: var(--sub); font-size: 13px; margin: 8px 0 4px; line-height: 1.6; }
+  details ul {
+    margin: 8px 0 2px; padding: 0 0 0 18px; max-height: 240px; overflow-y: auto;
+    font-size: 13px; line-height: 1.75; font-family: Consolas, Menlo, "Malgun Gothic", monospace;
+  }
+  details.bad summary { color: var(--bad); } details.warn summary { color: var(--warn); }
+
+  .progress { margin-top: 10px; }
+  .bar { height: 8px; background: #1b1b1d; border-radius: 4px; overflow: hidden; }
+  #barFill { height: 100%; width: 0; background: var(--blue); transition: width .15s; }
+
+  #unsupported { text-align: center; color: var(--bad); font-size: 15px; line-height: 1.7; margin-top: 20px; }
+
+  /* 안내 창 */
+  #modal {
+    position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, .55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-box {
+    background: var(--panel); border-radius: 10px; padding: 30px 38px; text-align: center;
+    min-width: 400px; max-width: 600px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  }
+  #modalMsg { font-size: 18px; font-weight: 700; line-height: 1.6; white-space: pre-line; }
+  #modalSub { margin-top: 10px; color: var(--sub); font-size: 13px; line-height: 1.7; white-space: pre-line; word-break: keep-all; }
+  #modalBtns { margin-top: 24px; display: flex; justify-content: center; gap: 10px; }
+  #modalBtns .btn { min-width: 110px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>RAW 셀렉</h1>
+  <div class="intro">
+    안녕하세요 반갑습니다.<br>
+    셀렉한 JPG 사진과 이름이 같은 RAW 파일을 찾아 한 곳에 모아드리는 프로그램입니다.
+    <ol>
+      <li>셀렉된 JPG 사진이 있는 폴더를 지정해주세요.</li>
+      <li>원본 RAW 파일이 있는 폴더를 지정해주세요.</li>
+      <li>[체크]를 누르면 짝이 맞는 RAW 파일을 찾아드립니다.</li>
+      <li>[복사하기]를 누르면 RAW 폴더 안에 '셀렉' 폴더를 만들고 그곳에 복사해드립니다.</li>
+    </ol>
+  </div>
+
+  <div class="step" id="step1">
+    <div class="num">1</div>
+    <button id="jpgBtn" class="btn">JPG 폴더 지정</button>
+    <div class="status" id="jpgStatus">셀렉된 JPG 사진이 있는 폴더를 지정해주세요.</div>
+  </div>
+  <div class="step" id="step2">
+    <div class="num">2</div>
+    <button id="rawBtn" class="btn">RAW 폴더 지정</button>
+    <div class="status" id="rawStatus">JPG 폴더를 먼저 지정해주세요.</div>
+  </div>
+  <div class="step" id="step3">
+    <div class="num">3</div>
+    <button id="checkBtn" class="btn">체크</button>
+    <div class="status" id="checkStatus">두 폴더를 지정하면 누를 수 있습니다.</div>
+  </div>
+
+  <div id="result" hidden>
+    <div id="headline"></div>
+    <div class="chips" id="chips"></div>
+    <div id="lists"></div>
+  </div>
+
+  <div class="step" id="step4">
+    <div class="num">4</div>
+    <button id="copyBtn" class="btn">복사하기</button>
+    <div class="status" id="copyStatus">체크가 끝나면 누를 수 있습니다.
+      <div class="progress" id="progress" hidden><div class="bar"><div id="barFill"></div></div></div>
+    </div>
+  </div>
+
+  <div id="unsupported" hidden>
+    이 브라우저에서는 사용할 수 없습니다.<br>크롬(Chrome) 또는 엣지(Edge)로 이 페이지를 열어주세요.
+  </div>
+</div>
+
+<div id="modal" hidden>
+  <div class="modal-box">
+    <div id="modalMsg"></div>
+    <div id="modalSub"></div>
+    <div id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const RAW_EXTS = ['arw', 'cr2', 'cr3', 'dng', 'nef', 'raf', 'orf'];
+  const JPG_RE = /\.jpe?g$/i;
+  const OUT_BASE = '셀렉';
+  const ERR_DIR = '오류';
+  const OUR_DIR_RE = /^셀렉( \d+)?$/;      // 이 프로그램이 만든 폴더는 검색에서 제외
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString('ko-KR');
+  const norm = (s) => s.normalize('NFC').toLowerCase();
+
+  const st = {
+    jpgDir: null, rawDir: null,
+    jpgs: [], raws: [], xmps: new Map(),
+    plan: null,          // 체크 결과
+    phase: 'start',      // start | jpg | ready | checked | busy | copied
+  };
+
+  // ------------------------------------------------------------------
+  // 파일 이름 다루기
+  // ------------------------------------------------------------------
+  function splitName(name) {
+    const i = name.lastIndexOf('.');
+    return i <= 0 ? [name, ''] : [name.slice(0, i), name.slice(i + 1)];
+  }
+  const isWord = (c) => /[0-9a-zㄱ-ㆎ가-힣]/i.test(c);
+  const isDigit = (c) => c >= '0' && c <= '9';
+
+  // 이름이 바뀐 JPG 에서 원래 RAW 이름 후보 찾기
+  // 예) "dsc_0012-편집" 안의 "dsc_0012" — 앞뒤가 구분자(-, _, 공백, 괄호 등)나 숫자/문자 경계여야 함
+  function findRenamed(key, rawByStem) {
+    const n = key.length;
+    // 경계: 맨 앞/뒤, 구분자(-, _, 공백, 괄호 등) 옆, 숫자↔문자가 바뀌는 곳
+    const edge = (a, b) => !isWord(a) || !isWord(b) || isDigit(a) !== isDigit(b);
+    const startOk = (i) => i === 0 || edge(key[i - 1], key[i]);
+    const endOk = (j) => j === n || edge(key[j - 1], key[j]);
+    let best = 0, found = [];
+    for (let i = 0; i < n; i++) {
+      if (!startOk(i)) continue;
+      for (let j = n; j > i + best - 1 && j > i; j--) {
+        if (!endOk(j)) continue;
+        const sub = key.slice(i, j);
+        if (!/\d/.test(sub) || !rawByStem.has(sub)) continue;
+        if (sub.length > best) { best = sub.length; found = [sub]; }
+        else if (sub.length === best && !found.includes(sub)) found.push(sub);
+      }
+    }
+    return found;
+  }
+
+  // ------------------------------------------------------------------
+  // 폴더 읽기
+  // ------------------------------------------------------------------
+  async function scanJpg(dir) {
+    const out = [];
+    for await (const h of dir.values()) {
+      if (h.kind === 'file' && JPG_RE.test(h.name) && !h.name.startsWith('.')) {
+        const [stem] = splitName(h.name);
+        out.push({ name: h.name, key: norm(stem) });
+      }
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+    return out;
+  }
+
+  async function scanRaw(dir, onCount) {
+    const raws = [];
+    const xmps = new Map();   // "폴더경로|소문자이름(확장자 제외)" -> 핸들
+    let seen = 0;
+    async function walk(d, path) {
+      for await (const h of d.values()) {
+        if (h.name.startsWith('.')) continue;
+        if (h.kind === 'directory') {
+          if (OUR_DIR_RE.test(h.name.normalize('NFC'))) continue;
+          await walk(h, path ? `${path}/${h.name}` : h.name);
+          continue;
+        }
+        const [stem, ext] = splitName(h.name);
+        const e = ext.toLowerCase();
+        if (RAW_EXTS.includes(e)) {
+          raws.push({ name: h.name, stem, ext, key: norm(stem), handle: h, dir: path,
+                      path: path ? `${path}/${h.name}` : h.name });
+          if (++seen % 200 === 0 && onCount) onCount(seen);
+        } else if (e === 'xmp') {
+          // DSC_0012.xmp 와 DSC_0012.ARW.xmp 두 형태 모두 지원
+          xmps.set(`${path}|${norm(stem)}`, { name: h.name, handle: h, stem });
+        }
+      }
+    }
+    await walk(dir, '');
+    raws.sort((a, b) => a.path.localeCompare(b.path, 'ko', { numeric: true }));
+    return { raws, xmps };
+  }
+
+  // ------------------------------------------------------------------
+  // 대조
+  // ------------------------------------------------------------------
+  function buildPlan(jpgs, raws, xmps) {
+    const rawByStem = new Map();
+    for (const r of raws) {
+      if (!rawByStem.has(r.key)) rawByStem.set(r.key, []);
+      rawByStem.get(r.key).push(r);
+    }
+    const ok = [], renamed = [], missing = [], multi = [];
+    for (const j of jpgs) {
+      const exact = rawByStem.get(j.key);
+      if (exact) {
+        ok.push({ jpg: j, raws: exact });
+        if (exact.length > 1) multi.push({ jpg: j, raws: exact });
+        continue;
+      }
+      const stems = findRenamed(j.key, rawByStem);
+      if (stems.length) {
+        const rs = stems.flatMap((s) => rawByStem.get(s));
+        renamed.push({ jpg: j, raws: rs });
+        if (rs.length > 1) multi.push({ jpg: j, raws: rs });
+      } else {
+        missing.push(j);
+      }
+    }
+
+    // 복사할 파일 목록 (같은 RAW 를 같은 폴더에 두 번 복사하지 않음)
+    const copies = [];
+    const used = { main: new Set(), err: new Set() };
+    const done = { main: new Set(), err: new Set() };
+    const xmpDone = { main: new Set(), err: new Set() };
+    function uniqueName(target, stem, ext) {
+      let name = ext ? `${stem}.${ext}` : stem, k = 2, s = stem;
+      while (used[target].has(norm(name))) { s = `${stem} (${k++})`; name = ext ? `${s}.${ext}` : s; }
+      used[target].add(norm(name));
+      return [name, s];
+    }
+    function addRaw(target, r, jpgName) {
+      if (done[target].has(r.path)) return;
+      done[target].add(r.path);
+      const [destName, destStem] = uniqueName(target, r.stem, r.ext);
+      copies.push({ target, kind: 'raw', handle: r.handle, src: r.path, destName, jpg: jpgName });
+      // 짝이 되는 xmp
+      for (const key of [`${r.dir}|${r.key}`, `${r.dir}|${norm(r.name)}`]) {
+        const x = xmps.get(key);
+        if (!x || xmpDone[target].has(key)) continue;
+        xmpDone[target].add(key);
+        const styleWithExt = norm(x.stem) === norm(r.name);   // DSC_0012.ARW.xmp 형태
+        const want = styleWithExt ? `${destName}.xmp` : `${destStem}.xmp`;
+        used[target].add(norm(want));
+        copies.push({ target, kind: 'xmp', handle: x.handle,
+                      src: r.dir ? `${r.dir}/${x.name}` : x.name, destName: want, jpg: jpgName });
+      }
+    }
+    ok.forEach((m) => m.raws.forEach((r) => addRaw('main', r, m.jpg.name)));
+    renamed.forEach((m) => m.raws.forEach((r) => addRaw('err', r, m.jpg.name)));
+    return { ok, renamed, missing, multi, copies };
+  }
+
+  // ------------------------------------------------------------------
+  // 화면 상태 (단계마다 필요한 버튼만 켜기)
+  // ------------------------------------------------------------------
+  function render() {
+    const p = st.phase, busy = p === 'busy';
+    const hasPlan = st.plan && st.plan.copies.length > 0;
+    $('jpgBtn').disabled = busy;
+    $('rawBtn').disabled = busy || !st.jpgDir;
+    $('checkBtn').disabled = busy || !st.jpgDir || !st.rawDir;
+    $('copyBtn').disabled = busy || p !== 'checked' || !hasPlan;
+
+    // 다음에 누를 버튼을 파란색으로
+    const next = p === 'start' ? 'jpgBtn' : p === 'jpg' ? 'rawBtn' : p === 'ready' ? 'checkBtn'
+               : p === 'checked' ? (hasPlan ? 'copyBtn' : 'checkBtn') : p === 'copied' ? 'jpgBtn' : null;
+    ['jpgBtn', 'rawBtn', 'checkBtn', 'copyBtn'].forEach((id) => $(id).classList.toggle('primary', id === next));
+    const stepOf = { jpgBtn: 'step1', rawBtn: 'step2', checkBtn: 'step3', copyBtn: 'step4' };
+    ['step1', 'step2', 'step3', 'step4'].forEach((s) => $(s).classList.toggle('active', stepOf[next] === s));
+    $('step1').classList.toggle('done', !!st.jpgDir);
+    $('step2').classList.toggle('done', !!st.rawDir);
+    $('step3').classList.toggle('done', p === 'checked' || p === 'copied');
+    $('step4').classList.toggle('done', p === 'copied');
+
+    if (p === 'checked' && st.plan) {
+      const n = st.plan.copies.filter((c) => c.kind === 'raw').length;
+      $('copyBtn').textContent = st.plan.missing.length ? `있는 파일만 복사 (${fmt(n)}개)` : `복사하기 (${fmt(n)}개)`;
+    } else {
+      $('copyBtn').textContent = '복사하기';
+    }
+  }
+
+  function resetCheck() {
+    st.plan = null;
+    $('result').hidden = true;
+    $('checkStatus').textContent = st.jpgDir && st.rawDir
+      ? '[체크]를 눌러 짝이 맞는 RAW 파일을 찾아주세요.' : '두 폴더를 지정하면 누를 수 있습니다.';
+    $('copyStatus').firstChild.textContent = '체크가 끝나면 누를 수 있습니다.';
+  }
+
+  // ------------------------------------------------------------------
+  // 1. JPG 폴더
+  // ------------------------------------------------------------------
+  async function pickDir(mode) {
+    try {
+      return await window.showDirectoryPicker({ id: mode === 'read' ? 'raw-select-jpg' : 'raw-select-raw', mode });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return null;
+      await alertBox('폴더를 열 수 없습니다', (e && e.message) || String(e));
+      return null;
+    }
+  }
+
+  $('jpgBtn').addEventListener('click', async () => {
+    const dir = await pickDir('read');
+    if (!dir) return;
+    const prev = st.phase;
+    st.phase = 'busy'; render();
+    $('jpgStatus').textContent = 'JPG 사진을 찾는 중…';
+    let jpgs;
+    try { jpgs = await scanJpg(dir); }
+    catch (e) { jpgs = null; await alertBox('폴더를 읽을 수 없습니다', (e && e.message) || String(e)); }
+    if (!jpgs || !jpgs.length) {
+      if (jpgs) await alertBox('이 폴더에는 JPG 사진이 없습니다', '셀렉된 JPG 사진이 들어 있는 폴더를 지정해주세요.\n(하위 폴더 안의 사진은 찾지 않습니다)');
+      st.phase = prev; showJpgStatus(); render();
+      return;
+    }
+    st.jpgDir = dir; st.jpgs = jpgs;
+    showJpgStatus();
+    resetCheck();
+    st.phase = st.rawDir ? 'ready' : 'jpg';
+    if (!st.rawDir) $('rawStatus').textContent = '원본 RAW 파일이 있는 폴더를 지정해주세요. (하위 폴더까지 찾습니다)';
+    render();
+  });
+
+  function showJpgStatus() {
+    $('jpgStatus').innerHTML = st.jpgDir
+      ? `<b></b><br>JPG 사진 ${fmt(st.jpgs.length)}장`
+      : '셀렉된 JPG 사진이 있는 폴더를 지정해주세요.';
+    if (st.jpgDir) $('jpgStatus').querySelector('b').textContent = st.jpgDir.name;
+  }
+
+  // ------------------------------------------------------------------
+  // 2. RAW 폴더
+  // ------------------------------------------------------------------
+  $('rawBtn').addEventListener('click', async () => {
+    const dir = await pickDir('readwrite');
+    if (!dir) return;
+    const prev = st.phase;
+    st.phase = 'busy'; render();
+    $('rawStatus').textContent = 'RAW 파일을 찾는 중…';
+    let res;
+    try { res = await scanRaw(dir, (n) => { $('rawStatus').textContent = `RAW 파일을 찾는 중… ${fmt(n)}개`; }); }
+    catch (e) { res = null; await alertBox('폴더를 읽을 수 없습니다', (e && e.message) || String(e)); }
+    if (!res || !res.raws.length) {
+      if (res) await alertBox('이 폴더에는 RAW 파일이 없습니다',
+        `하위 폴더까지 찾아봤지만 RAW 파일(${RAW_EXTS.join(', ')})이 없습니다.\n원본 RAW 파일이 있는 폴더를 지정해주세요.`);
+      st.phase = prev; showRawStatus(); render();
+      return;
+    }
+    st.rawDir = dir; st.raws = res.raws; st.xmps = res.xmps;
+    showRawStatus();
+    resetCheck();
+    st.phase = 'ready';
+    render();
+  });
+
+  function showRawStatus() {
+    if (!st.rawDir) {
+      $('rawStatus').textContent = st.jpgDir
+        ? '원본 RAW 파일이 있는 폴더를 지정해주세요. (하위 폴더까지 찾습니다)' : 'JPG 폴더를 먼저 지정해주세요.';
+      return;
+    }
+    const byExt = {};
+    st.raws.forEach((r) => { const e = r.ext.toUpperCase(); byExt[e] = (byExt[e] || 0) + 1; });
+    const exts = Object.entries(byExt).map(([e, c]) => `${e} ${fmt(c)}`).join(', ');
+    $('rawStatus').innerHTML = `<b></b><br>RAW 파일 ${fmt(st.raws.length)}개 (${exts})` +
+      (st.xmps.size ? ` · XMP ${fmt(st.xmps.size)}개` : '') + ' · 하위 폴더 포함';
+    $('rawStatus').querySelector('b').textContent = st.rawDir.name;
+  }
+
+  // ------------------------------------------------------------------
+  // 3. 체크
+  // ------------------------------------------------------------------
+  $('checkBtn').addEventListener('click', async () => {
+    st.phase = 'busy'; render();
+    $('checkStatus').textContent = '두 폴더를 다시 읽고 대조하는 중…';
+    try {
+      // 파일을 추가했을 수 있으니 매번 다시 읽음
+      st.jpgs = await scanJpg(st.jpgDir);
+      const res = await scanRaw(st.rawDir, (n) => { $('checkStatus').textContent = `RAW 파일 확인 중… ${fmt(n)}개`; });
+      st.raws = res.raws; st.xmps = res.xmps;
+      showJpgStatus(); showRawStatus();
+      st.plan = buildPlan(st.jpgs, st.raws, st.xmps);
+    } catch (e) {
+      st.phase = 'ready'; render();
+      $('checkStatus').textContent = '[체크]를 눌러 다시 시도해주세요.';
+      await alertBox('폴더를 읽는 중 문제가 생겼습니다', (e && e.message) || String(e));
+      return;
+    }
+    st.phase = 'checked';
+    showResult();
+    render();
+  });
+
+  function li(text) { const el = document.createElement('li'); el.textContent = text; return el; }
+
+  function addList(cls, title, desc, items) {
+    const d = document.createElement('details');
+    if (cls) d.className = cls;
+    if (cls === 'bad' || cls === 'warn') d.open = true;
+    const s = document.createElement('summary');
+    s.textContent = title;
+    d.appendChild(s);
+    if (desc) { const p = document.createElement('div'); p.className = 'desc'; p.textContent = desc; d.appendChild(p); }
+    const ul = document.createElement('ul');
+    items.forEach((t) => ul.appendChild(li(t)));
+    d.appendChild(ul);
+    $('lists').appendChild(d);
+  }
+
+  function showResult() {
+    const p = st.plan, total = st.jpgs.length;
+    const found = p.ok.length + p.renamed.length;
+    const rawCount = p.copies.filter((c) => c.kind === 'raw').length;
+    const xmpCount = p.copies.length - rawCount;
+    const h = $('headline');
+    if (!found) {
+      h.className = 'bad';
+      h.textContent = `JPG ${fmt(total)}장과 짝이 맞는 RAW 파일을 하나도 찾지 못했습니다.\n폴더를 맞게 지정했는지 확인해주세요.`;
+    } else if (!p.missing.length && !p.renamed.length) {
+      h.className = 'ok';
+      h.textContent = `JPG ${fmt(total)}장의 RAW 파일을 모두 찾았습니다.`;
+    } else if (!p.missing.length) {
+      h.className = 'warn';
+      h.textContent = `JPG ${fmt(total)}장의 RAW 파일을 모두 찾았습니다.\n다만 이름이 바뀐 JPG ${fmt(p.renamed.length)}장은 '${ERR_DIR}' 폴더로 따로 복사합니다.`;
+    } else {
+      h.className = 'warn';
+      h.textContent = `JPG ${fmt(total)}장 중 ${fmt(found)}장의 RAW 파일을 찾았습니다. ${fmt(p.missing.length)}장은 찾지 못했습니다.`;
+    }
+    h.style.whiteSpace = 'pre-line';
+
+    const chips = $('chips');
+    chips.replaceChildren();
+    const chip = (cls, label, val) => {
+      const c = document.createElement('div');
+      c.className = 'chip ' + cls;
+      c.innerHTML = '<div class="label"></div><div class="val"></div>';
+      c.firstChild.textContent = label;
+      c.lastChild.textContent = val;
+      chips.appendChild(c);
+    };
+    chip('', 'JPG 사진', `${fmt(total)}장`);
+    chip('ok', '짝을 찾음', `${fmt(p.ok.length)}장`);
+    if (p.renamed.length) chip('warn', `이름 바뀜 → ${ERR_DIR}`, `${fmt(p.renamed.length)}장`);
+    chip(p.missing.length ? 'bad' : '', '찾지 못함', `${fmt(p.missing.length)}장`);
+    chip('', '복사할 파일', `RAW ${fmt(rawCount)}` + (xmpCount ? ` · XMP ${fmt(xmpCount)}` : ''));
+
+    $('lists').replaceChildren();
+    if (p.missing.length) {
+      addList('bad', `찾지 못한 JPG ${fmt(p.missing.length)}장`,
+        'RAW 폴더에 아래 사진의 RAW 파일이 없습니다. 파일을 넣은 뒤 [체크]를 다시 누르거나, 있는 파일만 복사할 수 있습니다.',
+        p.missing.map((j) => j.name));
+    }
+    if (p.renamed.length) {
+      addList('warn', `이름이 바뀐 JPG ${fmt(p.renamed.length)}장 → '${ERR_DIR}' 폴더`,
+        `JPG 이름이 RAW 와 정확히 같지 않아서 비슷한 이름으로 찾았습니다. 맞는지 확인할 수 있도록 '${ERR_DIR}' 폴더에 따로 복사합니다.`,
+        p.renamed.map((m) => `${m.jpg.name}  →  ${m.raws.map((r) => r.path).join(', ')}`));
+    }
+    if (p.multi.length) {
+      addList('warn', `같은 이름의 RAW 가 여러 개인 사진 ${fmt(p.multi.length)}장`,
+        '모두 복사합니다. 같은 파일 이름이 겹치면 뒤에 (2), (3)을 붙입니다.',
+        p.multi.map((m) => `${m.jpg.name}  →  ${m.raws.map((r) => r.path).join(', ')}`));
+    }
+    if (p.ok.length) {
+      addList('', `짝을 찾은 JPG ${fmt(p.ok.length)}장`, '',
+        p.ok.map((m) => `${m.jpg.name}  →  ${m.raws.map((r) => r.path).join(', ')}`));
+    }
+    $('result').hidden = false;
+    $('checkStatus').textContent = p.missing.length
+      ? '없는 파일을 RAW 폴더에 넣은 뒤 [체크]를 다시 누르면 다시 확인합니다.'
+      : '체크가 끝났습니다.';
+    $('copyStatus').firstChild.textContent = found
+      ? (p.missing.length ? '찾은 파일만 복사하려면 누르세요.' : '[복사하기]를 누르면 복사를 시작합니다.')
+      : '복사할 파일이 없습니다.';
+  }
+
+  // ------------------------------------------------------------------
+  // 4. 복사하기
+  // ------------------------------------------------------------------
+  async function nextOutDir(dir) {
+    for (let k = 1; ; k++) {
+      const name = k === 1 ? OUT_BASE : `${OUT_BASE} ${k}`;
+      try { await dir.getDirectoryHandle(name); }           // 이미 있으면 다음 번호
+      catch (e) {
+        if (e && e.name === 'NotFoundError') return [name, await dir.getDirectoryHandle(name, { create: true })];
+        if (e && e.name === 'TypeMismatchError') continue;  // 같은 이름의 파일이 있음
+        throw e;
+      }
+    }
+  }
+
+  async function writeFile(dirHandle, name, data) {
+    const fh = await dirHandle.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    try { await w.write(data); await w.close(); }
+    catch (e) { try { await w.abort(); } catch (_) { /* 무시 */ } throw e; }
+  }
+
+  $('copyBtn').addEventListener('click', async () => {
+    const plan = st.plan;
+    if (!plan || !plan.copies.length) return;
+    const rawCount = plan.copies.filter((c) => c.kind === 'raw').length;
+    const ok = await modal(
+      `RAW 파일 ${fmt(rawCount)}개를 복사할까요?`,
+      `'${st.rawDir.name}' 폴더 안에 '${OUT_BASE}' 폴더를 만들어 복사합니다.\n` +
+      `(이미 있으면 '${OUT_BASE} 2', '${OUT_BASE} 3' … 으로 새로 만듭니다. 원본은 그대로 남습니다)` +
+      (plan.missing.length ? `\n\n찾지 못한 ${fmt(plan.missing.length)}장은 복사되지 않습니다.` : ''),
+      [['예', true, 'primary'], ['아니오', false, '']], false);
+    if (!ok) return;
+
+    // 쓰기 권한 확인
+    let perm = 'granted';
+    try {
+      perm = await st.rawDir.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') perm = await st.rawDir.requestPermission({ mode: 'readwrite' });
+    } catch (e) { /* 진행 */ }
+    if (perm !== 'granted') {
+      await alertBox('RAW 폴더에 복사할 권한이 없습니다', '[복사하기]를 다시 누르고, 크롬이 권한을 물으면 [허용]을 눌러주세요.');
+      return;
+    }
+
+    st.phase = 'busy'; render();
+    copying = true;
+    $('progress').hidden = false;
+    $('barFill').style.width = '0%';
+    const status = $('copyStatus').firstChild;
+    const errors = [];
+    let outName, outDir, errDir = null;
+    try {
+      [outName, outDir] = await nextOutDir(st.rawDir);
+      if (plan.copies.some((c) => c.target === 'err')) errDir = await outDir.getDirectoryHandle(ERR_DIR, { create: true });
+
+      status.textContent = '복사 준비 중…';
+      const files = [];
+      let totalBytes = 0;
+      for (const c of plan.copies) {
+        try { const f = await c.handle.getFile(); files.push(f); totalBytes += f.size; }
+        catch (e) { files.push(null); errors.push([c.src, (e && e.message) || String(e)]); }
+      }
+      let doneBytes = 0;
+      for (let i = 0; i < plan.copies.length; i++) {
+        const c = plan.copies[i], f = files[i];
+        status.textContent = `복사 중… ${fmt(i + 1)} / ${fmt(plan.copies.length)}  ${c.destName}`;
+        if (!f) continue;
+        try { await writeFile(c.target === 'err' ? errDir : outDir, c.destName, f); }
+        catch (e) { errors.push([c.src, (e && e.message) || String(e)]); }
+        doneBytes += f.size;
+        $('barFill').style.width = `${totalBytes ? (doneBytes / totalBytes) * 100 : 100}%`;
+      }
+
+      // 오류 폴더에 어떤 JPG 가 어떤 RAW 로 연결됐는지 기록
+      if (errDir) {
+        const lines = ['이름이 바뀐 JPG 와 연결한 RAW 파일 목록', '(JPG 이름  →  RAW 원래 위치)', ''];
+        plan.renamed.forEach((m) => lines.push(`${m.jpg.name}  →  ${m.raws.map((r) => r.path).join(', ')}`));
+        try { await writeFile(errDir, '오류 목록.txt', new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/plain' })); }
+        catch (e) { /* 목록 파일은 실패해도 무시 */ }
+      }
+    } catch (e) {
+      errors.push(['', (e && e.message) || String(e)]);
+    }
+    copying = false;
+    $('progress').hidden = true;
+
+    const okFiles = plan.copies.length - errors.length;
+    const xmpCount = plan.copies.length - rawCount;
+    if (!errors.length) {
+      st.phase = 'copied';
+      status.textContent = `'${outName}' 폴더에 복사를 마쳤습니다.`;
+      render();
+      await alertBox('복사가 완료되었습니다!',
+        `RAW 파일 ${fmt(rawCount)}개` + (xmpCount ? `와 XMP 파일 ${fmt(xmpCount)}개` : '') +
+        `를 복사했습니다.\n위치: '${st.rawDir.name}' 폴더 안의 '${outName}' 폴더` +
+        (errDir ? `\n이름이 바뀐 JPG ${fmt(plan.renamed.length)}장의 RAW 는 '${outName}/${ERR_DIR}' 폴더에 있습니다.` : '') +
+        (plan.missing.length ? `\n찾지 못한 JPG ${fmt(plan.missing.length)}장은 복사되지 않았습니다.` : ''));
+    } else {
+      st.phase = 'checked';
+      status.textContent = '일부 파일을 복사하지 못했습니다.';
+      render();
+      const lines = errors.slice(0, 6).map(([n, m]) => `• ${n || '폴더'}: ${m}`);
+      if (errors.length > 6) lines.push(`… 외 ${errors.length - 6}건`);
+      await alertBox(`${fmt(Math.max(0, okFiles))}개 복사 완료, ${fmt(errors.length)}개 실패`,
+        (outName ? `위치: '${outName}' 폴더\n\n` : '') + lines.join('\n'));
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // 안내 창
+  // ------------------------------------------------------------------
+  function modal(msg, sub, buttons, cancelValue) {
+    return new Promise((resolve) => {
+      $('modalMsg').textContent = msg;
+      $('modalSub').textContent = sub || '';
+      $('modalSub').hidden = !sub;
+      const box = $('modalBtns');
+      box.replaceChildren();
+      const done = (v) => {
+        document.removeEventListener('keydown', onKey, true);
+        $('modal').hidden = true;
+        resolve(v);
+      };
+      for (const [text, value, kind] of buttons) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (kind === 'primary' ? ' primary' : '');
+        b.textContent = text;
+        b.addEventListener('click', () => done(value));
+        box.appendChild(b);
+      }
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); done(cancelValue !== undefined ? cancelValue : buttons[buttons.length - 1][1]); }
+        else if (e.key === 'Enter') { e.preventDefault(); done(buttons[0][1]); }
+      };
+      document.addEventListener('keydown', onKey, true);
+      $('modal').hidden = false;
+    });
+  }
+  const alertBox = (msg, sub) => modal(msg, sub, [['확인', true, 'primary']]);
+
+  // 버튼 클릭 후 포커스가 남아 엔터/스페이스로 다시 눌리지 않도록
+  document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+
+  let copying = false;
+  window.addEventListener('beforeunload', (e) => {
+    if (copying) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  if (!('showDirectoryPicker' in window)) {
+    document.querySelectorAll('.step').forEach((s) => { s.hidden = true; });
+    $('unsupported').hidden = false;
+  } else {
+    render();
+  }
+
+  window.__rawSelect = { st, buildPlan, findRenamed };   // 테스트용
+})();
+</script>
+</body>
+</html>
